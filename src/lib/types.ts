@@ -227,6 +227,7 @@ export interface AttendanceRecord {
   distanceM: number;
   gpsOverride: boolean;
   gpsOverrideNote?: string;
+  gpsDecision?: "pending" | "approved" | "flagged";
   selfieVerified: boolean;
   station: string;
 }
@@ -279,6 +280,7 @@ export interface ServAIState {
   activeOutletId: OutletId;
   isOfflineMode: boolean;
   offlineQueue: OfflineQueueItem[];
+  rosterOptimized: boolean;
   outlets: Outlet[];
   users: DemoUser[];
   vendors: Vendor[];

@@ -14,7 +14,7 @@ import type {
 import { answerServAIQuery } from "./ai-engine";
 import { formatINR, timeNowLabel } from "./utils";
 
-const STORAGE_KEY = "serv-ai-state-v2";
+const STORAGE_KEY = "serv-ai-state-v3";
 
 interface ServAIContextValue {
   state: ServAIState;
@@ -46,6 +46,8 @@ interface ServAIContextValue {
   decideSalaryAdvance: (advanceId: string, approved: boolean) => void;
   requestShiftSwap: (requesterId: string, targetName: string, shiftDate: string, shiftWindow: string) => void;
   decideShiftSwap: (swapId: string, approved: boolean) => void;
+  decideGpsOverride: (attendanceId: string, approved: boolean) => void;
+  optimizeRosterWithAI: () => void;
   simulateSaturdaySwiggyRush: () => void;
 }
 
@@ -632,6 +634,66 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const decideGpsOverride = useCallback(
+    (attendanceId: string, approved: boolean) => {
+      setState((prev) => ({
+        ...prev,
+        attendance: prev.attendance.map((att) =>
+          att.id === attendanceId
+            ? {
+                ...att,
+                status: approved
+                  ? ("punched_in" as const)
+                  : ("flagged_gps" as const),
+                gpsDecision: approved ? ("approved" as const) : ("flagged" as const),
+              }
+            : att
+        ),
+      }));
+    },
+    []
+  );
+
+  const optimizeRosterWithAI = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      rosterOptimized: true,
+      outlets: prev.outlets.map((o) =>
+        o.id === prev.activeOutletId ? { ...o, laborCostPct: 18.4 } : o
+      ),
+      shifts: prev.shifts.map((s) => {
+        if (s.day === "Sat" && s.userId === "u-priya") {
+          return {
+            ...s,
+            shiftLabel: "10a–7p",
+            hours: 9,
+            station: "Cold Bar Peak",
+            isPeakSuggested: true,
+          };
+        }
+        if (s.day === "Sat" && s.userId === "u-raju") {
+          return {
+            ...s,
+            shiftLabel: "7a–4p",
+            hours: 9,
+            station: "Espresso Lead",
+            isPeakSuggested: true,
+          };
+        }
+        if (s.day === "Sun" && s.userId === "u-kiran") {
+          return {
+            ...s,
+            shiftLabel: "7a–3p",
+            hours: 8,
+            station: "Swiggy Pack",
+            isPeakSuggested: true,
+          };
+        }
+        return s;
+      }),
+    }));
+  }, []);
+
   const simulateSaturdaySwiggyRush = useCallback(() => {
     setState((prev) => {
       const nextOutlets = prev.outlets.map((o) =>
@@ -713,6 +775,8 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
         decideSalaryAdvance,
         requestShiftSwap,
         decideShiftSwap,
+        decideGpsOverride,
+        optimizeRosterWithAI,
         simulateSaturdaySwiggyRush,
       }}
     >

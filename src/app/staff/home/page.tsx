@@ -23,10 +23,7 @@ export default function StaffHomePage() {
   );
   const completedCount = outletTasks.filter((t) => t.completed).length;
 
-  const targetUser =
-    state.activeRole === "founder"
-      ? state.users.find((u) => u.id === "u-priya") ?? currentUser
-      : currentUser;
+  const targetUser = currentUser;
   const myAttendance = state.attendance.find((a) => a.userId === targetUser.id);
   const isPunchedIn =
     myAttendance?.status === "punched_in" ||
@@ -54,7 +51,7 @@ export default function StaffHomePage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 md:py-10 space-y-8">
+    <div className="max-w-3xl mx-auto px-4 py-5 md:py-10 space-y-6 md:space-y-8 overflow-x-hidden">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-[30px] md:text-[36px] font-medium leading-tight text-ink">

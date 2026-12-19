@@ -18,10 +18,26 @@ export default function StaffPayPage() {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const profile =
-    state.activeRole === "founder"
-      ? state.users.find((u) => u.id === "u-priya") ?? currentUser
-      : currentUser;
+  const profile = currentUser;
+
+  if (profile.role === "founder") {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <div className="h-12 w-12 rounded-[14px] bg-brand-primary-light text-brand-primary-dark flex items-center justify-center mx-auto">
+          <Icon name="account_balance_wallet" size={22} />
+        </div>
+        <h1 className="font-serif text-[26px] font-medium text-ink">
+          Staff Salary Khata
+        </h1>
+        <p className="text-[14px] text-ink-muted leading-relaxed">
+          Founder accounts don&apos;t log shift wages. Switch to{" "}
+          <strong className="text-ink font-medium">Priya Shetty</strong> in the
+          bottom-left Demo Mode switcher to preview live accrued pay and advance
+          history.
+        </p>
+      </div>
+    );
+  }
 
   const daysWorked = profile.daysWorked ?? 14;
   const overtimeHrs = profile.overtimeHours ?? 4.5;
@@ -64,7 +80,7 @@ export default function StaffPayPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 md:py-10 space-y-8">
+    <div className="max-w-3xl mx-auto px-4 py-5 md:py-10 space-y-6 md:space-y-8 overflow-x-hidden">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-[30px] md:text-[36px] font-medium leading-tight text-ink">

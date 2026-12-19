@@ -115,7 +115,7 @@ export default function VoiceStockCountPage() {
   );
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 md:py-10 space-y-8">
+    <div className="max-w-3xl mx-auto px-4 py-5 md:py-10 space-y-6 md:space-y-8 overflow-x-hidden">
       <div>
         <h1 className="font-serif text-[30px] md:text-[36px] font-medium leading-tight text-ink">
           Voice stock count

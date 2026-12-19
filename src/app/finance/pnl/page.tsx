@@ -10,7 +10,7 @@ import { Icon, Spinner } from "@/components/ui/icon";
 import { cn, downloadCSV, formatINR } from "@/lib/utils";
 
 export default function FounderPnLPage() {
-  const { state, simulateSaturdaySwiggyRush } = useServAI();
+  const { state, simulateSaturdaySwiggyRush, resolveInvoiceHold } = useServAI();
   const [scope, setScope] = useState<OutletId | "all">("all");
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -297,13 +297,23 @@ export default function FounderPnLPage() {
                   >
                     {leak.impact > 0 ? `-${formatINR(leak.impact)}` : "₹0"}
                   </span>
-                  <Link
-                    href={leak.actionHref}
-                    className="h-8 px-3 rounded-full bg-surface-tonal hover:bg-brand-primary-light text-[12px] font-medium text-ink inline-flex items-center gap-1 transition-colors"
-                  >
-                    {leak.actionLabel}
-                    <Icon name="arrow_forward" size={14} />
-                  </Link>
+                  {leak.id === "leak-1" && pendingInvoice ? (
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      onClick={() => resolveInvoiceHold(pendingInvoice.id)}
+                    >
+                      Hold ₹630
+                    </Button>
+                  ) : (
+                    <Link
+                      href={leak.actionHref}
+                      className="h-8 px-3 rounded-full bg-surface-tonal hover:bg-brand-primary-light text-[12px] font-medium text-ink inline-flex items-center gap-1 transition-colors"
+                    >
+                      {leak.actionLabel}
+                      <Icon name="arrow_forward" size={14} />
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}

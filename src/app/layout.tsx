@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServAIProvider } from "@/lib/store";
 import { AppShell } from "@/components/app-shell";
-import { PwaRegister } from "@/components/pwa-register";
 
 export const metadata: Metadata = {
   title: "Serv AI — Back-of-House OS for Indian Cafés",
@@ -52,7 +51,6 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas text-ink font-sans antialiased">
         <ServAIProvider>
           <AppShell>{children}</AppShell>
-          <PwaRegister />
         </ServAIProvider>
       </body>
     </html>

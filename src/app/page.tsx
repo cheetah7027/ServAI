@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useServAI } from "@/lib/store";
 import { ActionCard } from "@/components/action-card";
+import { DemandForecastCard } from "@/components/demand-forecast";
 import { Button } from "@/components/ui/primitives";
 import { Icon, Spinner } from "@/components/ui/icon";
 import { cn, formatINR } from "@/lib/utils";
@@ -301,6 +302,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Item-Level Demand Forecast (Story 02/08) */}
+      <DemandForecastCard />
     </div>
   );
 }
