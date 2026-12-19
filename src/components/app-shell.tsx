@@ -205,9 +205,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-canvas">
-      {/* Desktop truly fixed left rail */}
-      <aside className="hidden md:flex flex-col w-[264px] lg:w-[276px] fixed inset-y-0 left-0 z-40 border-r border-hairline bg-canvas">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-canvas">
+      {/* Desktop locked left rail (never scrolls with page content) */}
+      <aside className="hidden md:flex flex-col w-[264px] lg:w-[276px] fixed top-0 bottom-0 left-0 z-40 h-dvh border-r border-hairline bg-canvas">
         <div className="h-14 px-4 flex items-center border-b border-hairline-soft">
           <Link href={isStaffRole ? "/staff/home" : "/"} className="flex items-center gap-2.5">
             <ServLogo size={26} />
@@ -411,9 +411,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="min-h-screen flex flex-col min-w-0 md:pl-[264px] lg:pl-[276px] overflow-x-hidden">
+      {/* Main column: natural scroll on mobile, independent inner scroll pane on desktop */}
+      <div className="min-h-screen md:h-dvh flex flex-col min-w-0 md:pl-[264px] lg:pl-[276px] overflow-x-clip">
         <TopBar />
-        <main className="flex-1 safe-bottom-pad min-w-0 overflow-x-hidden">
+        <main className="flex-1 safe-bottom-pad min-w-0 overflow-x-clip md:overflow-y-auto">
           {children}
         </main>
       </div>

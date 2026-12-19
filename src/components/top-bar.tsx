@@ -74,7 +74,7 @@ export function TopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 bg-canvas/95 backdrop-blur-md border-b border-hairline-soft px-3.5 md:px-6 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 shrink-0 h-14 bg-canvas/95 backdrop-blur-md border-b border-hairline-soft px-3.5 md:px-6 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href={isStaff ? "/staff/home" : "/"}

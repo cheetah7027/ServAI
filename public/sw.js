@@ -1,4 +1,4 @@
-const CACHE_NAME = "serv-ai-shell-v7";
+const CACHE_NAME = "serv-ai-shell-v8";
 const APP_SHELL = [
   "/",
   "/login",

@@ -29,9 +29,11 @@ export function SidebarInstallCard() {
     }
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Ignore SW errors on non-HTTPS origins
-      });
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .catch(() => {
+          // Ignore SW errors on non-HTTPS origins
+        });
     }
 
     const handleBeforeInstall = (e: Event) => {
