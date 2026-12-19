@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useServAI } from "@/lib/store";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { getDynamicPrepTarget } from "@/components/prep-progress-card";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
@@ -201,42 +202,57 @@ export default function StaffHomePage() {
         </div>
 
         <Card className="divide-y divide-hairline-soft overflow-hidden">
-          {outletTasks.map((task) => (
-            <button
-              key={task.id}
-              onClick={() => togglePrepTask(task.id)}
-              className="w-full px-5 py-3.5 flex items-center gap-3.5 text-left cursor-pointer group min-h-[54px] hover:bg-canvas/70 transition-colors"
-            >
-              <Icon
-                name={task.completed ? "check_circle" : "radio_button_unchecked"}
-                size={20}
-                filled={task.completed}
-                className={
-                  task.completed
-                    ? "text-status-success-text"
-                    : "text-hairline group-hover:text-brand-primary-dark"
-                }
-              />
-              <div className="flex-1 min-w-0">
-                <p
-                  className={cn(
-                    "text-[14px] leading-snug transition-colors",
+          {outletTasks.map((task) => {
+            const dyn = getDynamicPrepTarget(
+              task.qtyTarget,
+              task.dynamicKey,
+              state.rushSimulatedCount
+            );
+            return (
+              <button
+                key={task.id}
+                onClick={() => togglePrepTask(task.id)}
+                className="w-full px-5 py-3.5 flex items-center gap-3.5 text-left cursor-pointer group min-h-[54px] hover:bg-canvas/70 transition-colors"
+              >
+                <Icon
+                  name={task.completed ? "check_circle" : "radio_button_unchecked"}
+                  size={20}
+                  filled={task.completed}
+                  className={
                     task.completed
-                      ? "line-through text-ink-subtle"
-                      : "text-ink font-medium"
+                      ? "text-status-success-text"
+                      : "text-hairline group-hover:text-brand-primary-dark"
+                  }
+                />
+                <div className="flex-1 min-w-0">
+                  <p
+                    className={cn(
+                      "text-[14px] leading-snug transition-colors",
+                      task.completed
+                        ? "line-through text-ink-subtle"
+                        : "text-ink font-medium"
+                    )}
+                  >
+                    {task.title}
+                  </p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">
+                    {task.station}
+                    {dyn.note ? ` · ${dyn.note}` : ""}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "text-[12px] font-medium tabular-nums shrink-0 px-2.5 py-1 rounded-full",
+                    dyn.rushed
+                      ? "bg-brand-accent-light text-brand-accent"
+                      : "text-ink-muted"
                   )}
                 >
-                  {task.title}
-                </p>
-                <p className="text-[12px] text-ink-muted mt-0.5">
-                  {task.station}
-                </p>
-              </div>
-              <span className="text-[12px] text-ink-muted tabular-nums shrink-0">
-                {task.qtyTarget}
-              </span>
-            </button>
-          ))}
+                  {dyn.label}
+                </span>
+              </button>
+            );
+          })}
         </Card>
       </section>
 

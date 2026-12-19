@@ -55,6 +55,39 @@ export interface Vendor {
   whatsappPhone: string;
   gstin: string;
   leadTimeHours: number;
+  connected?: boolean;
+  catalogSummary?: string[];
+}
+
+export type PurchaseOrderStatus =
+  | "draft"
+  | "sent_whatsapp"
+  | "vendor_confirmed"
+  | "delivered";
+
+export interface PurchaseOrderItem {
+  ingredientId: string;
+  name: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poNo: string;
+  outletId: OutletId;
+  vendorId: string;
+  vendorName: string;
+  vendorPhone: string;
+  status: PurchaseOrderStatus;
+  items: PurchaseOrderItem[];
+  totalAmount: number;
+  deliveryEta?: string;
+  sentAt?: string;
+  confirmedAt?: string;
+  deliveredAt?: string;
+  whatsappPreview?: string;
 }
 
 export interface Ingredient {
@@ -202,6 +235,7 @@ export interface PrepTask {
   title: string;
   qtyTarget: string;
   completed: boolean;
+  dynamicKey?: "toasties" | "hot_milk_base" | "cold_brew";
 }
 
 export interface ShiftEntry {
@@ -284,6 +318,7 @@ export interface ServAIState {
   outlets: Outlet[];
   users: DemoUser[];
   vendors: Vendor[];
+  purchaseOrders: PurchaseOrder[];
   ingredients: Ingredient[];
   recipes: Recipe[];
   balances: InventoryBalance[];

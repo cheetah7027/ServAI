@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useServAI } from "@/lib/store";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { DemandForecastCard } from "@/components/demand-forecast";
+import { PrepProgressCard } from "@/components/prep-progress-card";
 import { Icon } from "@/components/ui/icon";
 import { cn, computeRecipeMargin, formatINR } from "@/lib/utils";
 
@@ -60,6 +61,9 @@ export default function InventoryPage() {
 
       {/* Demand Forecast linked with Saturday Swiggy Rush */}
       <DemandForecastCard compact />
+
+      {/* Real-time Morning Prep Progress */}
+      <PrepProgressCard />
 
       {/* Cross-outlet Oat Milk strip */}
       <div className="rounded-[16px] bg-surface border border-hairline px-5 py-4 flex flex-wrap items-center justify-between gap-4">

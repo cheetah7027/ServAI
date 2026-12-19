@@ -100,6 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pendingInvoices = state.invoices.filter(
     (i) => i.status === "pending_audit"
   ).length;
+  const draftPOs = state.purchaseOrders.filter(
+    (p) => p.status === "draft"
+  ).length;
   const isStaffRole =
     state.activeRole === "head_barista" || state.activeRole === "floor_barista";
   const isFounder = state.activeRole === "founder";
@@ -121,6 +124,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           icon: "inventory_2",
           count: pendingInvoices,
         },
+        {
+          href: "/vendors",
+          label: "Vendors & POs",
+          icon: "local_shipping",
+          count: draftPOs,
+        },
         { href: "/team/roster", label: "Roster & Floor", icon: "calendar_clock" },
         { href: "/finance/pnl", label: "Live P&L", icon: "trending_up" },
       ]
@@ -138,6 +147,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           label: "Inventory & Audits",
           icon: "inventory_2",
           count: pendingInvoices,
+        },
+        {
+          href: "/vendors",
+          label: "Vendors & POs",
+          icon: "local_shipping",
+          count: draftPOs,
         },
         { href: "/team/roster", label: "Roster & Floor", icon: "calendar_clock" },
       ];

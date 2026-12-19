@@ -14,7 +14,7 @@ import type {
 import { answerServAIQuery } from "./ai-engine";
 import { formatINR, timeNowLabel } from "./utils";
 
-const STORAGE_KEY = "serv-ai-state-v3";
+const STORAGE_KEY = "serv-ai-state-v4";
 
 interface ServAIContextValue {
   state: ServAIState;
@@ -49,6 +49,17 @@ interface ServAIContextValue {
   decideGpsOverride: (attendanceId: string, approved: boolean) => void;
   optimizeRosterWithAI: () => void;
   simulateSaturdaySwiggyRush: () => void;
+  addVendor: (input: {
+    name: string;
+    whatsappPhone: string;
+    leadTimeHours: number;
+    gstin: string;
+  }) => void;
+  updateDraftPOQty: (poId: string, newQty: number) => void;
+  switchPOVendor: (poId: string, vendorId: string, newUnitPrice: number) => void;
+  approveAndSendPO: (poId: string) => void;
+  confirmPOVendor: (poId: string) => void;
+  markPODelivered: (poId: string) => void;
 }
 
 const ServAIContext = createContext<ServAIContextValue | null>(null);
@@ -346,6 +357,7 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
 
       let nextBalances = [...prev.balances];
       let nextInvoices = [...prev.invoices];
+      let nextPOs = [...prev.purchaseOrders];
       let resolutionNote = "Approved via 1-tap HITL confirmation.";
 
       if (
@@ -376,9 +388,25 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
         target.actionCardType === "whatsapp_po" &&
         target.actionCardPayload
       ) {
-        resolutionNote = `WhatsApp PO ${target.actionCardPayload.poId} sent to ${target.actionCardPayload.vendorName} (${formatINR(
+        const targetPoNo = target.actionCardPayload.poId;
+        const sentTime = `Today, ${timeNowLabel()}`;
+        nextPOs = nextPOs.map((po) =>
+          po.poNo === targetPoNo
+            ? {
+                ...po,
+                status: "sent_whatsapp" as const,
+                sentAt: sentTime,
+                whatsappPreview: `Namaste ${po.vendorName} — Kapi & Crumb (Indiranagar) ${po.poNo}: ${po.items
+                  .map((i) => `${i.qty} ${i.unit} ${i.name} @ ₹${i.unitPrice}`)
+                  .join(", ")}. Total: ${formatINR(
+                  po.totalAmount
+                )}. Confirm delivery ETA by replying YES.`,
+              }
+            : po
+        );
+        resolutionNote = `WhatsApp PO ${targetPoNo} sent to ${target.actionCardPayload.vendorName} (${formatINR(
           target.actionCardPayload.totalAmount ?? 0
-        )}).`;
+        )}). Track status in Vendors & POs.`;
       } else if (
         target.actionCardType === "invoice_variance" &&
         target.actionCardPayload?.invoiceId
@@ -403,6 +431,7 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         balances: nextBalances,
         invoices: nextInvoices,
+        purchaseOrders: nextPOs,
         opsMessages: nextMessages,
       };
     });
@@ -694,6 +723,182 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addVendor = useCallback(
+    (input: {
+      name: string;
+      whatsappPhone: string;
+      leadTimeHours: number;
+      gstin: string;
+    }) => {
+      setState((prev) => ({
+        ...prev,
+        vendors: [
+          ...prev.vendors,
+          {
+            id: `v-${Date.now()}`,
+            name: input.name.trim(),
+            contactName: "WhatsApp Dispatch",
+            whatsappPhone: input.whatsappPhone.trim(),
+            gstin: input.gstin.trim() || "29XXXXX0000X1Z5",
+            leadTimeHours: input.leadTimeHours || 24,
+            connected: true,
+            catalogSummary: ["Connected via WhatsApp Business"],
+          },
+        ],
+      }));
+    },
+    []
+  );
+
+  const updateDraftPOQty = useCallback((poId: string, newQty: number) => {
+    setState((prev) => {
+      const targetPO = prev.purchaseOrders.find((p) => p.id === poId);
+      if (!targetPO || !targetPO.items[0]) return prev;
+      const updatedItem = { ...targetPO.items[0], qty: newQty };
+      const newTotal = newQty * updatedItem.unitPrice;
+      return {
+        ...prev,
+        purchaseOrders: prev.purchaseOrders.map((po) =>
+          po.id === poId
+            ? { ...po, items: [updatedItem], totalAmount: newTotal }
+            : po
+        ),
+        opsMessages: prev.opsMessages.map((m) =>
+          m.actionCardType === "whatsapp_po" &&
+          m.actionCardPayload?.poId === targetPO.poNo &&
+          m.actionCardPayload.items?.[0]
+            ? {
+                ...m,
+                actionCardPayload: {
+                  ...m.actionCardPayload,
+                  items: [{ ...m.actionCardPayload.items[0], qty: newQty }],
+                  totalAmount: newTotal,
+                },
+              }
+            : m
+        ),
+      };
+    });
+  }, []);
+
+  const switchPOVendor = useCallback(
+    (poId: string, vendorId: string, newUnitPrice: number) => {
+      setState((prev) => {
+        const vendor = prev.vendors.find((v) => v.id === vendorId);
+        if (!vendor) return prev;
+        return {
+          ...prev,
+          purchaseOrders: prev.purchaseOrders.map((po) => {
+            if (po.id !== poId || !po.items[0]) return po;
+            const item = { ...po.items[0], unitPrice: newUnitPrice };
+            return {
+              ...po,
+              vendorId: vendor.id,
+              vendorName: vendor.name,
+              vendorPhone: vendor.whatsappPhone,
+              items: [item],
+              totalAmount: item.qty * newUnitPrice,
+            };
+          }),
+        };
+      });
+    },
+    []
+  );
+
+  const approveAndSendPO = useCallback((poId: string) => {
+    setState((prev) => {
+      const targetPO = prev.purchaseOrders.find((p) => p.id === poId);
+      if (!targetPO) return prev;
+      const outletName =
+        prev.outlets.find((o) => o.id === targetPO.outletId)?.name ??
+        "Indiranagar";
+      const preview = `Namaste ${targetPO.vendorName} — Kapi & Crumb (${outletName}) ${targetPO.poNo}: ${targetPO.items
+        .map((i) => `${i.qty} ${i.unit} ${i.name} @ ₹${i.unitPrice}`)
+        .join(", ")}. Total: ${formatINR(
+        targetPO.totalAmount
+      )}. Please reply YES to confirm delivery ETA.`;
+      const sentAt = `Today, ${timeNowLabel()}`;
+
+      return {
+        ...prev,
+        purchaseOrders: prev.purchaseOrders.map((po) =>
+          po.id === poId
+            ? {
+                ...po,
+                status: "sent_whatsapp" as const,
+                sentAt,
+                whatsappPreview: preview,
+              }
+            : po
+        ),
+        opsMessages: prev.opsMessages.map((m) =>
+          m.actionCardType === "whatsapp_po" &&
+          m.actionCardPayload?.poId === targetPO.poNo &&
+          m.actionStatus === "pending"
+            ? {
+                ...m,
+                actionStatus: "approved" as const,
+                resolutionNote: `WhatsApp PO ${targetPO.poNo} sent to ${targetPO.vendorName} (${formatINR(
+                  targetPO.totalAmount
+                )}).`,
+              }
+            : m
+        ),
+      };
+    });
+  }, []);
+
+  const confirmPOVendor = useCallback((poId: string) => {
+    setState((prev) => ({
+      ...prev,
+      purchaseOrders: prev.purchaseOrders.map((po) =>
+        po.id === poId
+          ? {
+              ...po,
+              status: "vendor_confirmed" as const,
+              confirmedAt: `Today, ${timeNowLabel()}`,
+              deliveryEta: "Arriving 7:00 AM",
+            }
+          : po
+      ),
+    }));
+  }, []);
+
+  const markPODelivered = useCallback((poId: string) => {
+    setState((prev) => {
+      const target = prev.purchaseOrders.find((p) => p.id === poId);
+      if (!target) return prev;
+      let nextBalances = [...prev.balances];
+      target.items.forEach((item) => {
+        nextBalances = nextBalances.map((b) =>
+          b.outletId === target.outletId &&
+          b.ingredientId === item.ingredientId
+            ? {
+                ...b,
+                onHandQty: +(b.onHandQty + item.qty).toFixed(1),
+                lastCountedAt: `Today, ${timeNowLabel()}`,
+              }
+            : b
+        );
+      });
+      return {
+        ...prev,
+        balances: nextBalances,
+        purchaseOrders: prev.purchaseOrders.map((po) =>
+          po.id === poId
+            ? {
+                ...po,
+                status: "delivered" as const,
+                deliveredAt: `Today, ${timeNowLabel()}`,
+                deliveryEta: "Delivered",
+              }
+            : po
+        ),
+      };
+    });
+  }, []);
+
   const simulateSaturdaySwiggyRush = useCallback(() => {
     setState((prev) => {
       const nextOutlets = prev.outlets.map((o) =>
@@ -778,6 +983,12 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
         decideGpsOverride,
         optimizeRosterWithAI,
         simulateSaturdaySwiggyRush,
+        addVendor,
+        updateDraftPOQty,
+        switchPOVendor,
+        approveAndSendPO,
+        confirmPOVendor,
+        markPODelivered,
       }}
     >
       {children}
