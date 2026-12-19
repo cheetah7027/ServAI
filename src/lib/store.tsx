@@ -14,7 +14,7 @@ import type {
 import { answerServAIQuery } from "./ai-engine";
 import { formatINR, timeNowLabel } from "./utils";
 
-const STORAGE_KEY = "serv-ai-state-v4";
+const STORAGE_KEY = "serv-ai-state-v5";
 
 interface ServAIContextValue {
   state: ServAIState;
@@ -60,6 +60,12 @@ interface ServAIContextValue {
   approveAndSendPO: (poId: string) => void;
   confirmPOVendor: (poId: string) => void;
   markPODelivered: (poId: string) => void;
+  updateInvoiceLineGL: (invoiceId: string, lineId: string, glCode: string) => void;
+  updateInvoiceMeta: (
+    invoiceId: string,
+    patch: { gstRatePct?: 5 | 18; outletSplit?: string }
+  ) => void;
+  payInvoiceBill: (invoiceId: string) => { utrRef: string; amount: number };
 }
 
 const ServAIContext = createContext<ServAIContextValue | null>(null);
@@ -899,6 +905,85 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateInvoiceLineGL = useCallback(
+    (invoiceId: string, lineId: string, glCode: string) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) =>
+          inv.id === invoiceId
+            ? {
+                ...inv,
+                extractedItems: inv.extractedItems.map((li) =>
+                  li.id === lineId ? { ...li, glCode } : li
+                ),
+              }
+            : inv
+        ),
+      }));
+    },
+    []
+  );
+
+  const updateInvoiceMeta = useCallback(
+    (
+      invoiceId: string,
+      patch: { gstRatePct?: 5 | 18; outletSplit?: string }
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) =>
+          inv.id === invoiceId ? { ...inv, ...patch } : inv
+        ),
+      }));
+    },
+    []
+  );
+
+  const payInvoiceBill = useCallback(
+    (invoiceId: string) => {
+      const utrRef = `UTR4355${Math.floor(100000 + Math.random() * 899999)}`;
+      const target = state.invoices.find((i) => i.id === invoiceId);
+      const netAmount = target
+        ? target.status === "catalog_updated"
+          ? target.billedTotal
+          : target.billedTotal - target.holdAmount
+        : 0;
+      const paidAt = `Today, ${timeNowLabel()}`;
+
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) =>
+          inv.id === invoiceId
+            ? {
+                ...inv,
+                status: "paid" as const,
+                netPaidAmount:
+                  inv.status === "catalog_updated"
+                    ? inv.billedTotal
+                    : inv.billedTotal - inv.holdAmount,
+                utrRef,
+                paidAt,
+              }
+            : inv
+        ),
+        opsMessages: prev.opsMessages.map((m) =>
+          m.actionCardPayload?.invoiceId === invoiceId
+            ? {
+                ...m,
+                actionStatus: "approved" as const,
+                resolutionNote: `Paid ${formatINR(
+                  netAmount
+                )} via UPI (${target?.vendorUpiId ?? ""}) · ${utrRef} · Synced to Tally.`,
+              }
+            : m
+        ),
+      }));
+
+      return { utrRef, amount: netAmount };
+    },
+    [state.invoices]
+  );
+
   const simulateSaturdaySwiggyRush = useCallback(() => {
     setState((prev) => {
       const nextOutlets = prev.outlets.map((o) =>
@@ -989,6 +1074,9 @@ export function ServAIProvider({ children }: { children: React.ReactNode }) {
         approveAndSendPO,
         confirmPOVendor,
         markPODelivered,
+        updateInvoiceLineGL,
+        updateInvoiceMeta,
+        payInvoiceBill,
       }}
     >
       {children}

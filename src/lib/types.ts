@@ -173,6 +173,7 @@ export interface InvoiceLineItem {
   flagged: boolean;
   flagReason?: string;
   varianceAmount: number;
+  glCode: string;
 }
 
 export interface InvoiceRecord {
@@ -180,13 +181,24 @@ export interface InvoiceRecord {
   outletId: OutletId;
   vendorId: string;
   vendorName: string;
+  vendorUpiId: string;
   invoiceNo: string;
   billedDate: string;
   billedTotal: number;
   expectedTotal: number;
-  status: "pending_audit" | "flagged_hold" | "catalog_updated" | "verified";
+  gstRatePct: 5 | 18;
+  outletSplit: string;
+  status:
+    | "pending_audit"
+    | "flagged_hold"
+    | "catalog_updated"
+    | "verified"
+    | "paid";
   extractedItems: InvoiceLineItem[];
   holdAmount: number;
+  netPaidAmount?: number;
+  utrRef?: string;
+  paidAt?: string;
   notes?: string;
 }
 

@@ -124,16 +124,44 @@ export default function FounderPnLPage() {
 
   const handleExportTally = () => {
     downloadCSV(
-      "serv-ai-tallyprime-export.csv",
-      ["Outlet", "Date", "LiveSalesINR", "FoodCostPct", "LaborCostPct", "POS"],
-      state.outlets.map((o) => [
-        o.name,
-        "2026-12-19",
-        o.todaySales,
-        o.foodCostPct,
-        o.laborCostPct,
-        o.posProvider,
-      ])
+      "serv-ai-tallyprime-gl-export.csv",
+      [
+        "InvoiceNo",
+        "Date",
+        "Vendor",
+        "GLCode",
+        "BaseAmountINR",
+        "CGST_INR",
+        "SGST_INR",
+        "GSTRatePct",
+        "OutletSplit",
+        "BilledTotalINR",
+        "HeldVarianceINR",
+        "NetPayableINR",
+        "Status",
+        "UTRRef",
+      ],
+      state.invoices.map((inv) => {
+        const base = inv.billedTotal / (1 + inv.gstRatePct / 100);
+        const halfGst = (inv.billedTotal - base) / 2;
+        const held = inv.status === "catalog_updated" ? 0 : inv.holdAmount;
+        return [
+          inv.invoiceNo,
+          inv.billedDate,
+          inv.vendorName,
+          inv.extractedItems[0]?.glCode ?? "GL 5100 · Dairy & Alt-Milk",
+          base.toFixed(2),
+          halfGst.toFixed(2),
+          halfGst.toFixed(2),
+          inv.gstRatePct,
+          inv.outletSplit,
+          inv.billedTotal,
+          held,
+          inv.billedTotal - held,
+          inv.status,
+          inv.utrRef ?? "",
+        ];
+      })
     );
   };
 

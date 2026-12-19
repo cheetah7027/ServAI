@@ -5,6 +5,7 @@ import type { OpsMessage } from "@/lib/types";
 import { useServAI } from "@/lib/store";
 import { cn, formatINR } from "@/lib/utils";
 import { Badge, Button } from "./ui/primitives";
+import { BillPayModal } from "./bill-pay-modal";
 import { Icon } from "./ui/icon";
 
 export function ActionCard({ message }: { message: OpsMessage }) {
@@ -16,6 +17,7 @@ export function ActionCard({ message }: { message: OpsMessage }) {
     resolveInvoiceUpdateCatalog,
   } = useServAI();
   const [editing, setEditing] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [busyAction, setBusyAction] = useState<"approve" | "reject" | null>(
     null
   );
@@ -37,6 +39,14 @@ export function ActionCard({ message }: { message: OpsMessage }) {
   const isPO = type === "whatsapp_po";
   const isTransfer = type === "inter_outlet_transfer";
   const isInvoice = type === "invoice_variance";
+  const linkedInvoice = isInvoice
+    ? state.invoices.find((i) => i.id === payload.invoiceId)
+    : undefined;
+  const linkedNetPayable = linkedInvoice
+    ? linkedInvoice.status === "catalog_updated"
+      ? linkedInvoice.billedTotal
+      : linkedInvoice.billedTotal - linkedInvoice.holdAmount
+    : 7790;
 
   const handleSaveEdit = () => {
     const parsed = Number.parseInt(qtyDraft, 10);
@@ -261,10 +271,33 @@ export function ActionCard({ message }: { message: OpsMessage }) {
           </p>
         )
       ) : (
-        <p className="px-1 pb-0.5 text-[12px] text-status-success-text flex items-center gap-1.5">
-          <Icon name="check_circle" size={16} filled />
-          {message.resolutionNote}
-        </p>
+        <div className="px-1 pb-0.5 flex flex-wrap items-center justify-between gap-2.5">
+          <p className="text-[12px] text-status-success-text flex items-center gap-1.5">
+            <Icon name="check_circle" size={16} filled />
+            {message.resolutionNote}
+          </p>
+
+          {isInvoice &&
+            linkedInvoice &&
+            linkedInvoice.status !== "paid" &&
+            canApprove && (
+              <Button
+                size="sm"
+                variant="accent"
+                onClick={() => setPaying(true)}
+              >
+                <Icon name="account_balance_wallet" size={16} />
+                Pay {formatINR(linkedNetPayable)} via UPI / RazorpayX
+              </Button>
+            )}
+        </div>
+      )}
+
+      {paying && linkedInvoice && (
+        <BillPayModal
+          invoice={linkedInvoice}
+          onClose={() => setPaying(false)}
+        />
       )}
     </div>
   );

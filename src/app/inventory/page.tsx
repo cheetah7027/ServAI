@@ -3,13 +3,28 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useServAI } from "@/lib/store";
+import type { InvoiceRecord } from "@/lib/types";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { DemandForecastCard } from "@/components/demand-forecast";
 import { PrepProgressCard } from "@/components/prep-progress-card";
+import { BillPayModal } from "@/components/bill-pay-modal";
 import { Icon } from "@/components/ui/icon";
 import { cn, computeRecipeMargin, formatINR } from "@/lib/utils";
 
 type InvTab = "stock" | "variance" | "invoices" | "recipes";
+
+const GL_CODES = [
+  "GL 5100 · Dairy & Alt-Milk",
+  "GL 5120 · Coffee Beans",
+  "GL 5200 · Bakery",
+  "GL 5220 · Syrups & Dry",
+];
+
+const OUTLET_SPLITS = [
+  "Indiranagar 100%",
+  "Split 60% Indiranagar / 40% Koramangala",
+  "Split 50% Indiranagar / 30% Koramangala / 20% HSR",
+];
 
 export default function InventoryPage() {
   const {
@@ -18,8 +33,11 @@ export default function InventoryPage() {
     resolveInvoiceHold,
     resolveInvoiceUpdateCatalog,
     updateIngredientCost,
+    updateInvoiceLineGL,
+    updateInvoiceMeta,
   } = useServAI();
   const [tab, setTab] = useState<InvTab>("stock");
+  const [payingInvoice, setPayingInvoice] = useState<InvoiceRecord | null>(null);
 
   const outletBalances = state.balances.filter(
     (b) => b.outletId === currentOutlet.id
@@ -304,110 +322,259 @@ export default function InventoryPage() {
 
       {tab === "invoices" && (
         <div className="space-y-4 animate-in">
-          {state.invoices.map((inv) => (
-            <Card
-              key={inv.id}
-              className={cn(
-                "p-5 space-y-4",
-                inv.status === "pending_audit" && "border-status-warning"
-              )}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-serif text-[20px] font-medium text-ink">
-                      {inv.vendorName}
-                    </h3>
-                    <span className="font-mono text-[12px] text-ink-muted">
-                      {inv.invoiceNo}
-                    </span>
-                    <Badge
-                      tone={
-                        inv.status === "pending_audit"
-                          ? "warning"
-                          : inv.status === "flagged_hold"
-                          ? "error"
-                          : inv.status === "catalog_updated"
-                          ? "baja"
-                          : "success"
-                      }
-                    >
-                      {inv.status.replace("_", " ")}
-                    </Badge>
-                  </div>
-                  <p className="text-[13px] text-ink-muted mt-1 tabular-nums">
-                    {inv.billedDate} · Billed {formatINR(inv.billedTotal)} vs
-                    expected {formatINR(inv.expectedTotal)}
-                  </p>
-                </div>
+          {state.invoices.map((inv) => {
+            const baseAmt = inv.billedTotal / (1 + inv.gstRatePct / 100);
+            const halfGst = (inv.billedTotal - baseAmt) / 2;
+            const effectiveHold =
+              inv.status === "catalog_updated" ? 0 : inv.holdAmount;
+            const netPayable = inv.billedTotal - effectiveHold;
+            const readyToPay =
+              inv.status === "flagged_hold" ||
+              inv.status === "catalog_updated" ||
+              inv.status === "verified";
 
-                {inv.holdAmount > 0 && (
-                  <div className="text-right tabular-nums">
-                    <p className="text-[12px] text-ink-muted">Variance</p>
-                    <p className="font-serif text-[24px] font-semibold text-status-error leading-tight">
-                      +{formatINR(inv.holdAmount)}
+            return (
+              <Card
+                key={inv.id}
+                className={cn(
+                  "p-5 space-y-4",
+                  inv.status === "pending_audit" && "border-status-warning",
+                  inv.status === "paid" && "border-status-success/60"
+                )}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-[20px] font-medium text-ink">
+                        {inv.vendorName}
+                      </h3>
+                      <span className="font-mono text-[12px] text-ink-muted">
+                        {inv.invoiceNo}
+                      </span>
+                      <Badge
+                        tone={
+                          inv.status === "paid"
+                            ? "success"
+                            : inv.status === "pending_audit"
+                            ? "warning"
+                            : inv.status === "flagged_hold"
+                            ? "error"
+                            : inv.status === "catalog_updated"
+                            ? "baja"
+                            : "aqua"
+                        }
+                      >
+                        {inv.status === "paid" ? (
+                          <>
+                            <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
+                            Paid · Synced to Tally
+                          </>
+                        ) : readyToPay ? (
+                          "Pending Payout"
+                        ) : (
+                          "Needs Audit"
+                        )}
+                      </Badge>
+                    </div>
+                    <p className="text-[13px] text-ink-muted mt-1 tabular-nums">
+                      {inv.billedDate} · UPI{" "}
+                      <span className="font-mono text-[11px]">
+                        {inv.vendorUpiId}
+                      </span>
+                      {inv.utrRef && (
+                        <>
+                          {" "}
+                          · UTR{" "}
+                          <span className="font-mono text-[11px]">
+                            {inv.utrRef}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
+
+                  <div className="text-right tabular-nums">
+                    <p className="text-[12px] text-ink-muted">Billed total</p>
+                    <p className="font-serif text-[26px] font-medium text-ink leading-tight">
+                      {formatINR(inv.billedTotal)}
+                    </p>
+                  </div>
+                </div>
+
+                {inv.notes && (
+                  <p className="text-[13px] text-ink-muted bg-canvas rounded-[10px] p-3.5">
+                    {inv.notes}
+                  </p>
                 )}
-              </div>
 
-              {inv.notes && (
-                <p className="text-[13px] text-ink-muted bg-canvas rounded-[10px] p-3.5">
-                  {inv.notes}
-                </p>
-              )}
-
-              <div className="divide-y divide-hairline-soft">
-                {inv.extractedItems.map((li) => (
-                  <div
-                    key={li.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-[14px] py-2.5"
-                  >
-                    <div>
-                      <span className="font-medium text-ink">{li.name}</span>
-                      {li.flagReason && (
-                        <p className="text-[12px] text-status-error mt-0.5">
-                          {li.flagReason}
-                        </p>
-                      )}
-                    </div>
-                    <span className="text-ink tabular-nums">
-                      {li.billedQty} × {li.billedPackSize}
-                      {li.billedPackUnit} @ {formatINR(li.billedUnitPrice)}
+                {/* Tax & Multi-Outlet Split Breakdown */}
+                <div className="rounded-[12px] bg-canvas border border-hairline-soft p-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                  <div className="md:col-span-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] tabular-nums">
+                    <span>
+                      <span className="text-ink-muted">Base:</span>{" "}
+                      <strong className="font-medium text-ink">
+                        {formatINR(baseAmt, 2)}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-ink-muted">
+                        CGST {inv.gstRatePct / 2}%:
+                      </span>{" "}
+                      <strong className="font-medium text-ink">
+                        {formatINR(halfGst, 2)}
+                      </strong>
+                    </span>
+                    <span>
+                      <span className="text-ink-muted">
+                        SGST {inv.gstRatePct / 2}%:
+                      </span>{" "}
+                      <strong className="font-medium text-ink">
+                        {formatINR(halfGst, 2)}
+                      </strong>
                     </span>
                   </div>
-                ))}
-              </div>
 
-              {inv.status === "pending_audit" && canEditCatalog && (
-                <div className="flex flex-wrap gap-2.5 pt-1">
-                  <Button
-                    variant="accent"
-                    size="md"
-                    onClick={() => resolveInvoiceHold(inv.id)}
-                  >
-                    <Icon name="gpp_maybe" size={18} />
-                    Flag Vendor &amp; Hold {formatINR(inv.holdAmount)}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="md"
-                    onClick={() => resolveInvoiceUpdateCatalog(inv.id)}
-                  >
-                    Update Catalog &amp; Recalculate
-                  </Button>
+                  <div className="md:col-span-6 flex flex-wrap items-center md:justify-end gap-2">
+                    <select
+                      aria-label="GST rate"
+                      value={inv.gstRatePct}
+                      onChange={(e) =>
+                        updateInvoiceMeta(inv.id, {
+                          gstRatePct: Number(e.target.value) as 5 | 18,
+                        })
+                      }
+                      className="h-8 px-2.5 rounded-full border border-hairline bg-surface text-[12px] font-medium text-ink cursor-pointer"
+                    >
+                      <option value={5}>GST 5%</option>
+                      <option value={18}>GST 18%</option>
+                    </select>
+                    <select
+                      aria-label="Outlet split"
+                      value={inv.outletSplit}
+                      onChange={(e) =>
+                        updateInvoiceMeta(inv.id, {
+                          outletSplit: e.target.value,
+                        })
+                      }
+                      className="h-8 px-2.5 rounded-full border border-hairline bg-surface text-[12px] font-medium text-ink cursor-pointer max-w-full"
+                    >
+                      {OUTLET_SPLITS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              )}
 
-              {inv.status !== "pending_audit" && inv.status !== "verified" && (
-                <p className="text-[13px] text-status-success-text flex items-center gap-1.5">
-                  <Icon name="check_circle" size={16} filled />
-                  Resolved and synced with @ServAI Ops Chat and recipe BOMs.
-                </p>
-              )}
-            </Card>
-          ))}
+                {/* Line items with editable GL / Tally Ledger Codes */}
+                <div className="divide-y divide-hairline-soft">
+                  {inv.extractedItems.map((li) => (
+                    <div
+                      key={li.id}
+                      className="flex flex-wrap items-center justify-between gap-2.5 text-[14px] py-3"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-ink">{li.name}</span>
+                          <select
+                            aria-label="Assign GL ledger code"
+                            value={li.glCode}
+                            onChange={(e) =>
+                              updateInvoiceLineGL(inv.id, li.id, e.target.value)
+                            }
+                            className="h-7 px-2.5 rounded-full bg-brand-primary-light border border-brand-primary/45 text-brand-primary-dark text-[11px] font-medium cursor-pointer"
+                          >
+                            {GL_CODES.map((code) => (
+                              <option key={code} value={code}>
+                                {code}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {li.flagReason && (
+                          <p className="text-[12px] text-status-error">
+                            {li.flagReason}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-ink tabular-nums shrink-0">
+                        {li.billedQty} × {li.billedPackSize}
+                        {li.billedPackUnit} @ {formatINR(li.billedUnitPrice)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Net Payable Calculation + 1-Tap Bill Pay */}
+                <div className="rounded-[12px] bg-canvas border border-hairline-soft px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-[13px] text-ink-muted tabular-nums">
+                    Billed{" "}
+                    <strong className="text-ink font-medium">
+                      {formatINR(inv.billedTotal)}
+                    </strong>{" "}
+                    − Held Variance{" "}
+                    <strong className="text-status-error font-medium">
+                      {formatINR(effectiveHold)}
+                    </strong>{" "}
+                    ={" "}
+                    <strong className="text-ink font-semibold">
+                      Net Payable {formatINR(netPayable)}
+                    </strong>
+                  </div>
+
+                  {inv.status === "pending_audit" && canEditCatalog && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="accent"
+                        size="sm"
+                        onClick={() => resolveInvoiceHold(inv.id)}
+                      >
+                        <Icon name="gpp_maybe" size={16} />
+                        Flag &amp; Hold {formatINR(inv.holdAmount)}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => resolveInvoiceUpdateCatalog(inv.id)}
+                      >
+                        Update Catalog
+                      </Button>
+                    </div>
+                  )}
+
+                  {readyToPay && canEditCatalog && (
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      onClick={() => setPayingInvoice(inv)}
+                    >
+                      <Icon name="account_balance_wallet" size={16} />
+                      Pay {formatINR(netPayable)} via UPI / RazorpayX
+                    </Button>
+                  )}
+
+                  {inv.status === "paid" && (
+                    <span className="text-[12px] font-medium text-status-success-text flex items-center gap-1.5 tabular-nums">
+                      <Icon name="check_circle" size={16} filled />
+                      Paid {inv.paidAt} · {inv.utrRef}
+                    </span>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </div>
+      )}
+
+      {payingInvoice && (
+        <BillPayModal
+          invoice={
+            state.invoices.find((i) => i.id === payingInvoice.id) ??
+            payingInvoice
+          }
+          onClose={() => setPayingInvoice(null)}
+        />
       )}
 
       {tab === "recipes" && (
