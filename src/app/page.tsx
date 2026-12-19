@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useServAI } from "@/lib/store";
@@ -11,12 +11,116 @@ import { Button } from "@/components/ui/primitives";
 import { Icon, Spinner } from "@/components/ui/icon";
 import { cn, formatINR } from "@/lib/utils";
 
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+const FALLBACK_DICTATION =
+  "Why did Indiranagar food cost jump 2.4% this week?";
+
 export default function HomePage() {
   const router = useRouter();
   const { state, sendOpsChatMessage } = useServAI();
   const [mode, setMode] = useState<"pnl" | "ops">("pnl");
   const [query, setQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
+    };
+  }, []);
+
+  const stopDictation = () => {
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    if (fallbackTimerRef.current) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+    setListening(false);
+  };
+
+  const runFallbackDictation = () => {
+    setListening(true);
+    let idx = 0;
+    const step = () => {
+      idx += 4;
+      if (idx >= FALLBACK_DICTATION.length) {
+        setQuery(FALLBACK_DICTATION);
+        setListening(false);
+        fallbackTimerRef.current = null;
+        return;
+      }
+      setQuery(FALLBACK_DICTATION.slice(0, idx));
+      fallbackTimerRef.current = window.setTimeout(step, 55);
+    };
+    fallbackTimerRef.current = window.setTimeout(step, 180);
+  };
+
+  const toggleDictation = () => {
+    if (listening) {
+      stopDictation();
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      runFallbackDictation();
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "en-IN";
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      let heardAnything = false;
+      rec.onresult = (event) => {
+        heardAnything = true;
+        const transcript = Array.from(event.results)
+          .map((r) => r[0].transcript)
+          .join(" ")
+          .trim();
+        if (transcript) setQuery(transcript);
+      };
+      rec.onerror = () => {
+        recognitionRef.current = null;
+        if (!heardAnything) {
+          runFallbackDictation();
+        } else {
+          setListening(false);
+        }
+      };
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setListening(false);
+      };
+
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      runFallbackDictation();
+    }
+  };
 
   const totalSales = state.outlets.reduce((s, o) => s + o.todaySales, 0);
   const avgFoodCost =
@@ -62,11 +166,11 @@ export default function HomePage() {
       {/* Focused, specific editorial header — zero italics, balanced wrap */}
       <section className="max-w-[700px] mx-auto text-center space-y-4">
         <h1 className="font-serif text-[34px] md:text-[46px] font-medium leading-[1.08] tracking-[-0.02em] text-ink">
-          Stop silent margin leaks across your three Bengaluru cafés.
+          Your AI operations manager.
         </h1>
         <p className="text-[15px] md:text-[16px] text-ink-muted max-w-[540px] mx-auto leading-relaxed">
-          Speak stock counts in Hinglish, scan thermal GST bills, and approve
-          transfers or vendor POs in one tap — plugged straight into Petpooja.
+          Connected to your POS. Watching stock, deliveries, prep, and shifts
+          across every outlet.
         </p>
 
         <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
@@ -140,19 +244,31 @@ export default function HomePage() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <Link
-                href="/staff/count"
-                className="h-9 w-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-tonal transition-colors"
-                aria-label="Open voice stock count"
-                title="Voice stock count"
+              {listening && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-error-light text-status-error text-[11px] font-medium animate-in">
+                  <span className="h-2 w-2 rounded-full bg-status-error animate-pulse" />
+                  Listening...
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={toggleDictation}
+                title={listening ? "Stop listening" : "Dictate question"}
+                aria-label={listening ? "Stop listening" : "Dictate question"}
+                className={cn(
+                  "h-9 w-9 rounded-full flex items-center justify-center cursor-pointer transition-all",
+                  listening
+                    ? "bg-status-error text-white mic-pulse"
+                    : "text-ink-muted hover:text-ink hover:bg-surface-tonal"
+                )}
               >
-                <Icon name="mic" size={18} />
-              </Link>
+                <Icon name={listening ? "stop" : "mic"} size={18} />
+              </button>
               <Link
                 href="/staff/scan"
                 className="h-9 w-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-tonal transition-colors"
-                aria-label="Scan vendor bill"
-                title="Scan vendor bill"
+                aria-label="Quick scan GST bill"
+                title="Quick scan GST bill"
               >
                 <Icon name="document_scanner" size={18} />
               </Link>
