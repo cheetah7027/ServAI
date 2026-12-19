@@ -361,7 +361,7 @@ export default function FounderPnLPage() {
       </div>
 
       {/* Sticky Ask Serv AI Bar */}
-      <div className="fixed bottom-16 md:bottom-4 left-0 right-0 md:left-[256px] lg:left-[272px] z-20 px-4 pointer-events-none">
+      <div className="fixed bottom-16 md:bottom-4 left-0 right-0 md:left-[264px] lg:left-[276px] z-20 px-4 pointer-events-none">
         <div className="max-w-3xl mx-auto pointer-events-auto">
           <form
             onSubmit={handleAsk}

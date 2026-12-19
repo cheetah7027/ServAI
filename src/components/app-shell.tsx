@@ -205,9 +205,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-canvas overflow-x-hidden">
-      {/* Desktop fixed quiet left rail */}
-      <aside className="hidden md:flex flex-col w-[264px] lg:w-[276px] shrink-0 border-r border-hairline sticky top-0 h-screen bg-canvas">
+    <div className="min-h-screen bg-canvas">
+      {/* Desktop truly fixed left rail */}
+      <aside className="hidden md:flex flex-col w-[264px] lg:w-[276px] fixed inset-y-0 left-0 z-40 border-r border-hairline bg-canvas">
         <div className="h-14 px-4 flex items-center border-b border-hairline-soft">
           <Link href={isStaffRole ? "/staff/home" : "/"} className="flex items-center gap-2.5">
             <ServLogo size={26} />
@@ -411,7 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+      <div className="min-h-screen flex flex-col min-w-0 md:pl-[264px] lg:pl-[276px] overflow-x-hidden">
         <TopBar />
         <main className="flex-1 safe-bottom-pad min-w-0 overflow-x-hidden">
           {children}
