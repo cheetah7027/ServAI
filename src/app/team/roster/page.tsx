@@ -72,7 +72,7 @@ export default function TeamRosterPage() {
     setTimeout(() => {
       optimizeRosterWithAI();
       setOptimizing(false);
-      setToast("AI Roster optimized • Projected labor 18.4%");
+      setToast("AI Roster optimized • Projected labor 19.2% → 18.4%");
       setTimeout(() => setToast(null), 4000);
     }, 520);
   };

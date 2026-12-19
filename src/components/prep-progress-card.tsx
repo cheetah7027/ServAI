@@ -19,26 +19,30 @@ export function getDynamicPrepTarget(
       label: `${qty} portions`,
       note:
         rushCount > 0
-          ? `Swiggy rush: 25 → ${qty} portions`
-          : "Linked to lunch demand forecast",
+          ? `Truffle Mushroom Toasties — ${qty} portions · Swiggy 12:30 PM rush (25 → ${qty})`
+          : "Baseline 25 portions · Forecast surges at 12:30 PM",
       rushed: rushCount > 0,
     };
   }
   if (dynamicKey === "hot_milk_base") {
     const litres = +(18 * (1 + 0.2 + rushCount * 0.12)).toFixed(1);
     return {
-      label: `${litres} L (+20%)`,
+      label: `${litres} L`,
       note:
         rushCount > 0
-          ? `Rain boost + Swiggy rush (${rushCount}x)`
-          : "+20% rain boost applied",
+          ? `Hot Latte Milk Base — ${litres} L · Rain +20% & Swiggy rush (${rushCount}x)`
+          : "Rain boost +20% applied",
       rushed: rushCount > 0,
     };
   }
   // cold_brew
+  const cbQty = rushCount > 0 ? +(4 + rushCount * 1.5).toFixed(1) : 4;
   return {
-    label: rushCount > 0 ? `${(4 + rushCount * 1.5).toFixed(1)} L` : "4 L",
-    note: rushCount > 0 ? "Adjusted for Swiggy rush" : "Rain dip: 6 L → 4 L",
+    label: `${cbQty} L`,
+    note:
+      rushCount > 0
+        ? `Batch Cold Brew — ${cbQty} L · Adjusted for Swiggy rush`
+        : "Batch Cold Brew — 4 L · Rain dip -35% (6 L → 4 L)",
     rushed: rushCount > 0,
   };
 }
@@ -51,7 +55,12 @@ export function PrepProgressCard() {
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
 
   return (
-    <Card className={cn("p-5 space-y-4", state.rushSimulatedCount > 0 && "border-brand-accent/45")}>
+    <Card
+      className={cn(
+        "p-5 space-y-4",
+        state.rushSimulatedCount > 0 && "border-brand-accent/45"
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
@@ -80,7 +89,6 @@ export function PrepProgressCard() {
         </Link>
       </div>
 
-      {/* Progress Bar */}
       <div className="space-y-1.5">
         <div className="h-2 w-full rounded-full bg-surface-tonal overflow-hidden">
           <div
@@ -94,7 +102,6 @@ export function PrepProgressCard() {
         </div>
       </div>
 
-      {/* Dynamic prep snapshot */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {tasks
           .filter((t) => t.dynamicKey)
@@ -108,20 +115,27 @@ export function PrepProgressCard() {
               <div
                 key={t.id}
                 className={cn(
-                  "rounded-[10px] border p-3 space-y-0.5",
+                  "rounded-[10px] border p-3 space-y-1",
                   dyn.rushed
                     ? "bg-brand-accent-light/25 border-brand-accent/30"
                     : "bg-canvas border-hairline-soft"
                 )}
               >
-                <p className="text-[12px] font-medium text-ink truncate">
-                  {t.title.replace(/^Portion /, "")}
-                </p>
-                <p className="font-serif text-[18px] font-medium text-ink tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12px] font-medium text-ink truncate">
+                    {t.title.replace(/^Portion /, "")}
+                  </p>
+                  <span className="text-[10px] text-ink-subtle shrink-0">
+                    {t.station}
+                  </span>
+                </div>
+                <p className="font-serif text-[19px] font-medium text-ink tabular-nums">
                   {dyn.label}
                 </p>
                 {dyn.note && (
-                  <p className="text-[11px] text-ink-muted">{dyn.note}</p>
+                  <p className="text-[11px] text-ink-muted leading-snug">
+                    {dyn.note}
+                  </p>
                 )}
               </div>
             );

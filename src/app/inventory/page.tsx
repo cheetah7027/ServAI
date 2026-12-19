@@ -51,12 +51,20 @@ export default function InventoryPage() {
           </p>
         </div>
 
-        <Link href="/staff/scan">
-          <Button variant="accent" size="md">
-            <Icon name="document_scanner" size={18} />
-            Scan New Bill
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/vendors">
+            <Button variant="outline" size="md">
+              <Icon name="local_shipping" size={18} />
+              Vendors &amp; POs
+            </Button>
+          </Link>
+          <Link href="/staff/scan">
+            <Button variant="accent" size="md">
+              <Icon name="document_scanner" size={18} />
+              Scan New Bill
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Demand Forecast linked with Saturday Swiggy Rush */}
